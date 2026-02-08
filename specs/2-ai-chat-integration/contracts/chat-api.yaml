@@ -1,0 +1,193 @@
+openapi: 3.0.0
+info:
+  title: AI Chat Agent API
+  description: API for interacting with the AI chat agent for todo management
+  version: 1.0.0
+servers:
+  - url: https://api.todoapp.com/v1
+    description: Production server
+  - url: http://localhost:8000
+    description: Development server
+
+paths:
+  /chat/conversation:
+    post:
+      summary: Send a message to the AI chat agent
+      description: Process a natural language message through the AI agent and return a response
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: Successful response from the AI agent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '400':
+          description: Bad request - invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized - invalid or missing token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - user not authorized to access this conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearerAuth: []
+
+  /chat/conversation/{conversationId}:
+    get:
+      summary: Retrieve conversation history
+      description: Get the history of messages for a specific conversation
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            description: The unique identifier of the conversation
+      responses:
+        '200':
+          description: Successfully retrieved conversation history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatHistoryResponse'
+        '401':
+          description: Unauthorized - invalid or missing token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - user not authorized to access this conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: The natural language message from the user
+          example: "Add a task to buy groceries"
+        conversation_id:
+          type: string
+          format: uuid
+          description: Optional conversation ID to continue an existing conversation
+          example: "550e8400-e29b-41d4-a716-446655440000"
+
+    ChatResponse:
+      type: object
+      required:
+        - response
+        - conversation_id
+        - messages
+      properties:
+        response:
+          type: string
+          description: The AI agent's response to the user's message
+          example: "I've created a task to buy groceries."
+        conversation_id:
+          type: string
+          format: uuid
+          description: The conversation ID (newly created or existing)
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+          description: The full conversation history including the new exchange
+
+    ChatHistoryResponse:
+      type: object
+      required:
+        - conversation_id
+        - messages
+      properties:
+        response:
+          type: string
+          description: Empty string for history requests
+          example: ""
+        conversation_id:
+          type: string
+          format: uuid
+          description: The conversation ID
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+          description: The full conversation history
+
+    ChatMessage:
+      type: object
+      required:
+        - message
+        - role
+      properties:
+        message:
+          type: string
+          description: The content of the message
+          example: "Add a task to buy groceries"
+        role:
+          type: string
+          enum: [user, assistant]
+          description: The role of the message sender
+          example: "user"
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Description of the error
+          example: "Invalid conversation ID"
